@@ -1,3 +1,4 @@
+import OpenLibrary from '@server/api/openlibrary';
 import TheMovieDb from '@server/api/themoviedb';
 import {
   MediaRequestStatus,
@@ -101,6 +102,13 @@ export class MediaRequest {
           requestBody.is4k ? '4K ' : ''
         }series requests.`
       );
+    } else if (
+      requestBody.mediaType === MediaType.BOOK &&
+      !requestUser.hasPermission([Permission.REQUEST])
+    ) {
+      throw new RequestPermissionError(
+        'You do not have permission to make book requests.'
+      );
     }
 
     const quotas = await requestUser.getQuota();
@@ -111,14 +119,17 @@ export class MediaRequest {
       throw new QuotaRestrictedError('Series Quota exceeded.');
     }
 
+    const ol = new OpenLibrary();
     const tmdbMedia =
       requestBody.mediaType === MediaType.MOVIE
-        ? await tmdb.getMovie({ movieId: requestBody.mediaId })
-        : await tmdb.getTvShow({ tvId: requestBody.mediaId });
+        ? await tmdb.getMovie({ movieId: requestBody.mediaId as number })
+        : requestBody.mediaType === MediaType.TV
+        ? await tmdb.getTvShow({ tvId: requestBody.mediaId as number })
+        : await ol.getBook({ bookId: requestBody.mediaId as string });
 
     let media = await mediaRepository.findOne({
       where: {
-        tmdbId: requestBody.mediaId,
+        tmdbId: requestBody.mediaId as number,
         mediaType: requestBody.mediaType,
       },
       relations: ['requests'],
@@ -222,6 +233,42 @@ export class MediaRequest {
           ? user
           : undefined,
         is4k: requestBody.is4k,
+        serverId: requestBody.serverId,
+        profileId: requestBody.profileId,
+        rootFolder: requestBody.rootFolder,
+        tags: requestBody.tags,
+        isAutoRequest: options.isAutoRequest ?? false,
+      });
+
+      await requestRepository.save(request);
+      return request;
+    } else if (requestBody.mediaType === MediaType.BOOK) {
+      await mediaRepository.save(media);
+
+      const request = new MediaRequest({
+        type: MediaType.BOOK,
+        media,
+        requestedBy: requestUser,
+        // If the user is an admin or has the "auto approve" permission, automatically approve the request
+        status: user.hasPermission(
+          [
+            Permission.AUTO_APPROVE,
+            Permission.MANAGE_REQUESTS,
+          ],
+          { type: 'or' }
+        )
+          ? MediaRequestStatus.APPROVED
+          : MediaRequestStatus.PENDING,
+        modifiedBy: user.hasPermission(
+          [
+            Permission.AUTO_APPROVE,
+            Permission.MANAGE_REQUESTS,
+          ],
+          { type: 'or' }
+        )
+          ? user
+          : undefined,
+        is4k: false,
         serverId: requestBody.serverId,
         profileId: requestBody.profileId,
         rootFolder: requestBody.rootFolder,
@@ -558,7 +605,12 @@ export class MediaRequest {
     const tmdb = new TheMovieDb();
 
     try {
-      const mediaType = entity.type === MediaType.MOVIE ? 'Movie' : 'Series';
+      const mediaType =
+        entity.type === MediaType.MOVIE
+          ? 'Movie'
+          : entity.type === MediaType.TV
+          ? 'Series'
+          : 'Book';
       let event: string | undefined;
       let notifyAdmin = true;
       let notifySystem = true;
@@ -610,6 +662,26 @@ export class MediaRequest {
             omission: '…',
           }),
           image: `https://image.tmdb.org/t/p/w600_and_h900_bestv2${movie.poster_path}`,
+        });
+      } else if (entity.type === MediaType.BOOK) {
+        const ol = new OpenLibrary();
+        const book = await ol.getBook({ bookId: media.tmdbId.toString() });
+        notificationManager.sendNotification(type, {
+          media,
+          request: entity,
+          notifyAdmin,
+          notifySystem,
+          notifyUser: notifyAdmin ? undefined : entity.requestedBy,
+          event,
+          subject: `${book.title}${
+            book.publish_date ? ` (${book.publish_date.slice(0, 4)})` : ''
+          }`,
+          message: truncate(book.notes, {
+            length: 500,
+            separator: /\s/,
+            omission: '…',
+          }),
+          image: book.cover?.large,
         });
       } else if (entity.type === MediaType.TV) {
         const tv = await tmdb.getTvShow({ tvId: media.tmdbId });

@@ -44,7 +44,7 @@ interface ButtonOption {
 }
 
 interface RequestButtonProps {
-  mediaType: 'movie' | 'tv';
+  mediaType: 'movie' | 'tv' | 'book';
   onUpdate: () => void;
   tmdbId: number;
   media?: Media;
@@ -275,7 +275,9 @@ const RequestButton = ({
         Permission.REQUEST,
         mediaType === 'movie'
           ? Permission.REQUEST_MOVIE
-          : Permission.REQUEST_TV,
+          : mediaType === 'tv'
+          ? Permission.REQUEST_TV
+          : Permission.REQUEST,
       ],
       { type: 'or' }
     )
@@ -324,7 +326,8 @@ const RequestButton = ({
       { type: 'or' }
     ) &&
     ((settings.currentSettings.movie4kEnabled && mediaType === 'movie') ||
-      (settings.currentSettings.series4kEnabled && mediaType === 'tv'))
+      (settings.currentSettings.series4kEnabled && mediaType === 'tv')) &&
+    mediaType !== 'book'
   ) {
     buttons.push({
       id: 'request4k',

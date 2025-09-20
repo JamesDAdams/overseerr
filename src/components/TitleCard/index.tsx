@@ -93,6 +93,8 @@ const TitleCard = ({
             ? 'movie'
             : mediaType === 'collection'
             ? 'collection'
+            : mediaType === 'book'
+            ? 'book'
             : 'tv'
         }
         onComplete={requestComplete}
@@ -148,6 +150,8 @@ const TitleCard = ({
                   ? intl.formatMessage(globalMessages.movie)
                   : mediaType === 'collection'
                   ? intl.formatMessage(globalMessages.collection)
+                  : mediaType === 'book'
+                  ? intl.formatMessage(globalMessages.book)
                   : intl.formatMessage(globalMessages.tvshow)}
               </div>
             </div>
@@ -193,6 +197,8 @@ const TitleCard = ({
                     ? `/movie/${id}`
                     : mediaType === 'collection'
                     ? `/collection/${id}`
+                    : mediaType === 'book'
+                    ? `/book/${id}`
                     : `/tv/${id}`
                 }
               >

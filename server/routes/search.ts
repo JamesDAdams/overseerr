@@ -1,3 +1,4 @@
+import OpenLibrary from '@server/api/openlibrary';
 import TheMovieDb from '@server/api/themoviedb';
 import type { TmdbSearchMultiResponse } from '@server/api/themoviedb/interfaces';
 import Media from '@server/entity/Media';
@@ -11,38 +12,47 @@ const searchRoutes = Router();
 searchRoutes.get('/', async (req, res, next) => {
   const queryString = req.query.query as string;
   const searchProvider = findSearchProvider(queryString.toLowerCase());
-  let results: TmdbSearchMultiResponse;
+  let tmdbResults: TmdbSearchMultiResponse;
 
   try {
     if (searchProvider) {
       const [id] = queryString
         .toLowerCase()
         .match(searchProvider.pattern) as RegExpMatchArray;
-      results = await searchProvider.search({
+      tmdbResults = await searchProvider.search({
         id,
         language: (req.query.language as string) ?? req.locale,
         query: queryString,
       });
     } else {
       const tmdb = new TheMovieDb();
+      const openLibrary = new OpenLibrary();
 
-      results = await tmdb.searchMulti({
-        query: queryString,
-        page: Number(req.query.page),
-        language: (req.query.language as string) ?? req.locale,
+      const [tmdb, ol] = await Promise.all([
+        tmdb.searchMulti({
+          query: queryString,
+          page: Number(req.query.page),
+          language: (req.query.language as string) ?? req.locale,
+        }),
+        openLibrary.search({
+          query: queryString,
+          page: Number(req.query.page),
+        }),
+      ]);
+
+      const media = await Media.getRelatedMedia(
+        tmdb.results.map((result) => result.id)
+      );
+
+      const combinedResults = [...tmdb.results, ...ol.docs];
+
+      return res.status(200).json({
+        page: tmdb.page,
+        totalPages: tmdb.total_pages,
+        totalResults: tmdb.total_results + ol.numFound,
+        results: mapSearchResults(combinedResults, media),
       });
     }
-
-    const media = await Media.getRelatedMedia(
-      results.results.map((result) => result.id)
-    );
-
-    return res.status(200).json({
-      page: results.page,
-      totalPages: results.total_pages,
-      totalResults: results.total_results,
-      results: mapSearchResults(results.results, media),
-    });
   } catch (e) {
     logger.debug('Something went wrong retrieving search results', {
       label: 'API',

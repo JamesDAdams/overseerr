@@ -7,13 +7,14 @@ import type {
   TmdbTvDetails,
   TmdbTvResult,
 } from '@server/api/themoviedb/interfaces';
+import type { OLSearch } from '@server/api/openlibrary/interfaces';
 import { MediaType as MainMediaType } from '@server/constants/media';
 import type Media from '@server/entity/Media';
 
-export type MediaType = 'tv' | 'movie' | 'person' | 'collection';
+export type MediaType = 'tv' | 'movie' | 'person' | 'collection' | 'book';
 
 interface SearchResult {
-  id: number;
+  id: number | string;
   mediaType: MediaType;
   popularity: number;
   posterPath?: string;
@@ -58,7 +59,7 @@ export interface CollectionResult {
 
 export interface PersonResult {
   id: number;
-  name: string;
+  name:string;
   popularity: number;
   profilePath?: string;
   adult: boolean;
@@ -66,7 +67,17 @@ export interface PersonResult {
   knownFor: (MovieResult | TvResult)[];
 }
 
-export type Results = MovieResult | TvResult | PersonResult | CollectionResult;
+export interface BookResult extends SearchResult {
+  mediaType: 'book';
+  title: string;
+  originalTitle: string;
+  releaseDate: string;
+  adult: boolean;
+  video: boolean;
+  mediaInfo?: Media;
+}
+
+export type Results = MovieResult | TvResult | PersonResult | CollectionResult | BookResult;
 
 export const mapMovieResult = (
   movieResult: TmdbMovieResult,
@@ -144,38 +155,74 @@ export const mapPersonResult = (
   }),
 });
 
+export const mapBookResult = (
+  bookResult: OLSearch['docs'][0],
+  media?: Media
+): BookResult => ({
+  id: bookResult.key.replace('/works/', ''),
+  mediaType: 'book',
+  adult: false,
+  genreIds: [],
+  originalLanguage: '',
+  originalTitle: bookResult.title,
+  overview: '',
+  popularity: 0,
+  releaseDate: bookResult.first_publish_year?.toString(),
+  title: bookResult.title,
+  video: false,
+  voteAverage: 0,
+  voteCount: 0,
+  posterPath: bookResult.cover_i
+    ? `https://covers.openlibrary.org/b/id/${bookResult.cover_i}-L.jpg`
+    : undefined,
+  mediaInfo: media,
+});
+
 export const mapSearchResults = (
   results: (
     | TmdbMovieResult
     | TmdbTvResult
     | TmdbPersonResult
     | TmdbCollectionResult
+    | OLSearch['docs'][0]
   )[],
   media?: Media[]
 ): Results[] =>
   results.map((result) => {
-    switch (result.media_type) {
-      case 'movie':
-        return mapMovieResult(
-          result,
-          media?.find(
-            (req) =>
-              req.tmdbId === result.id && req.mediaType === MainMediaType.MOVIE
-          )
-        );
-      case 'tv':
-        return mapTvResult(
-          result,
-          media?.find(
-            (req) =>
-              req.tmdbId === result.id && req.mediaType === MainMediaType.TV
-          )
-        );
-      case 'collection':
-        return mapCollectionResult(result);
-      default:
-        return mapPersonResult(result);
+    if ('media_type' in result) {
+      switch (result.media_type) {
+        case 'movie':
+          return mapMovieResult(
+            result,
+            media?.find(
+              (req) =>
+                req.tmdbId === result.id && req.mediaType === MainMediaType.MOVIE
+            )
+          );
+        case 'tv':
+          return mapTvResult(
+            result,
+            media?.find(
+              (req) =>
+                req.tmdbId === result.id && req.mediaType === MainMediaType.TV
+            )
+          );
+        case 'collection':
+          return mapCollectionResult(result);
+        default:
+          return mapPersonResult(result);
+      }
     }
+
+    return mapBookResult(
+      result as OLSearch['docs'][0],
+      media?.find(
+        (req) =>
+          req.tmdbId ===
+            (result as OLSearch['docs'][0]).key.replace('/works/', '') &&
+          req.mediaType === MainMediaType.BOOK
+      )
+    );
   });
 
 export const mapMovieDetailsToResult = (

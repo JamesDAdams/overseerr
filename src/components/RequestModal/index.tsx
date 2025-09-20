@@ -1,4 +1,5 @@
 import CollectionRequestModal from '@app/components/RequestModal/CollectionRequestModal';
+import BookRequestModal from '@app/components/RequestModal/BookRequestModal';
 import MovieRequestModal from '@app/components/RequestModal/MovieRequestModal';
 import TvRequestModal from '@app/components/RequestModal/TvRequestModal';
 import { Transition } from '@headlessui/react';
@@ -7,8 +8,8 @@ import type { MediaRequest } from '@server/entity/MediaRequest';
 
 interface RequestModalProps {
   show: boolean;
-  type: 'movie' | 'tv' | 'collection';
-  tmdbId: number;
+  type: 'movie' | 'tv' | 'collection' | 'book';
+  tmdbId: number | string;
   is4k?: boolean;
   editRequest?: MediaRequest;
   onComplete?: (newStatus: MediaStatus) => void;
@@ -50,16 +51,24 @@ const RequestModal = ({
         <TvRequestModal
           onComplete={onComplete}
           onCancel={onCancel}
-          tmdbId={tmdbId}
+          tmdbId={tmdbId as number}
           onUpdating={onUpdating}
           is4k={is4k}
+          editRequest={editRequest}
+        />
+      ) : type === 'book' ? (
+        <BookRequestModal
+          onComplete={onComplete}
+          onCancel={onCancel}
+          tmdbId={tmdbId as number}
+          onUpdating={onUpdating}
           editRequest={editRequest}
         />
       ) : (
         <CollectionRequestModal
           onComplete={onComplete}
           onCancel={onCancel}
-          tmdbId={tmdbId}
+          tmdbId={tmdbId as number}
           onUpdating={onUpdating}
           is4k={is4k}
         />

@@ -18,6 +18,7 @@ const globalMessages = defineMessages({
   completed: 'Completed',
   movie: 'Movie',
   movies: 'Movies',
+  book: 'Book',
   collection: 'Collection',
   tvshow: 'Series',
   tvshows: 'Series',

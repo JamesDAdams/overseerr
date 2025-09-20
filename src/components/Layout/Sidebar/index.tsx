@@ -12,6 +12,7 @@ import {
   TvIcon,
   UsersIcon,
   XMarkIcon,
+  BookOpenIcon,
 } from '@heroicons/react/24/outline';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -21,6 +22,7 @@ import { defineMessages, useIntl } from 'react-intl';
 export const menuMessages = defineMessages({
   dashboard: 'Discover',
   browsemovies: 'Movies',
+  browsebooks: 'Books',
   browsetv: 'Series',
   requests: 'Requests',
   issues: 'Issues',
@@ -66,6 +68,12 @@ const SidebarLinks: SidebarLinkProps[] = [
     messagesKey: 'browsetv',
     svgIcon: <TvIcon className="mr-3 h-6 w-6" />,
     activeRegExp: /^\/discover\/tv$/,
+  },
+  {
+    href: '/discover/books',
+    messagesKey: 'browsebooks',
+    svgIcon: <BookOpenIcon className="mr-3 h-6 w-6" />,
+    activeRegExp: /^\/discover\/books$/,
   },
   {
     href: '/requests',

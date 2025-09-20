@@ -68,6 +68,10 @@ export interface RadarrSettings extends DVRSettings {
   minimumAvailability: string;
 }
 
+export interface ReadarrSettings extends DVRSettings {
+  // Nothing extra here for now
+}
+
 export interface SonarrSettings extends DVRSettings {
   seriesType: 'standard' | 'daily' | 'anime';
   animeSeriesType: 'standard' | 'daily' | 'anime';
@@ -264,6 +268,7 @@ interface AllSettings {
   plex: PlexSettings;
   tautulli: TautulliSettings;
   radarr: RadarrSettings[];
+  readarr: ReadarrSettings[];
   sonarr: SonarrSettings[];
   public: PublicSettings;
   notifications: NotificationSettings;
@@ -311,6 +316,7 @@ class Settings {
       },
       tautulli: {},
       radarr: [],
+      readarr: [],
       sonarr: [],
       public: {
         initialized: false,
@@ -472,6 +478,14 @@ class Settings {
 
   set radarr(data: RadarrSettings[]) {
     this.data.radarr = data;
+  }
+
+  get readarr(): ReadarrSettings[] {
+    return this.data.readarr;
+  }
+
+  set readarr(data: ReadarrSettings[]) {
+    this.data.readarr = data;
   }
 
   get sonarr(): SonarrSettings[] {

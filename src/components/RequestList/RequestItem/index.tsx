@@ -17,6 +17,7 @@ import {
 } from '@heroicons/react/24/solid';
 import { MediaRequestStatus, MediaStatus } from '@server/constants/media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
+import type { BookDetails } from '@server/models/Book';
 import type { MovieDetails } from '@server/models/Movie';
 import type { TvDetails } from '@server/models/Tv';
 import axios from 'axios';
@@ -43,8 +44,18 @@ const messages = defineMessages({
   unknowntitle: 'Unknown Title',
 });
 
-const isMovie = (movie: MovieDetails | TvDetails): movie is MovieDetails => {
-  return (movie as MovieDetails).title !== undefined;
+const getTitle = (
+  media: MovieDetails | TvDetails | BookDetails
+): string | undefined => {
+  if ('title' in media) {
+    return media.title;
+  }
+
+  if ('name' in media) {
+    return media.name;
+  }
+
+  return undefined;
 };
 
 interface RequestItemErrorProps {
@@ -287,8 +298,10 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
   const url =
     request.type === 'movie'
       ? `/api/v1/movie/${request.media.tmdbId}`
-      : `/api/v1/tv/${request.media.tmdbId}`;
-  const { data: title, error } = useSWR<MovieDetails | TvDetails>(
+      : request.type === 'tv'
+      ? `/api/v1/tv/${request.media.tmdbId}`
+      : `/api/v1/book/${request.media.tmdbId}`;
+  const { data: title, error } = useSWR<MovieDetails | TvDetails | BookDetails>(
     inView ? url : null
   );
   const { data: requestData, mutate: revalidate } = useSWR<MediaRequest>(
@@ -402,14 +415,20 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
               href={
                 requestData.type === 'movie'
                   ? `/movie/${requestData.media.tmdbId}`
-                  : `/tv/${requestData.media.tmdbId}`
+                    : requestData.type === 'tv'
+                    ? `/tv/${requestData.media.tmdbId}`
+                    : `/book/${requestData.media.tmdbId}`
               }
             >
               <a className="relative h-auto w-12 flex-shrink-0 scale-100 transform-gpu overflow-hidden rounded-md transition duration-300 hover:scale-105">
                 <CachedImage
                   src={
-                    title.posterPath
-                      ? `https://image.tmdb.org/t/p/w600_and_h900_bestv2${title.posterPath}`
+                      (title as MovieDetails).posterPath
+                        ? `https://image.tmdb.org/t/p/w600_and_h900_bestv2${
+                            (title as MovieDetails).posterPath
+                          }`
+                        : (title as BookDetails).image
+                        ? (title as BookDetails).image
                       : '/images/overseerr_poster_not_found.png'
                   }
                   alt=""
@@ -422,45 +441,23 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
             </Link>
             <div className="flex flex-col justify-center overflow-hidden pl-2 xl:pl-4">
               <div className="pt-0.5 text-xs font-medium text-white sm:pt-1">
-                {(isMovie(title)
-                  ? title.releaseDate
-                  : title.firstAirDate
-                )?.slice(0, 4)}
+                  {(title as MovieDetails).releaseDate?.slice(0, 4) ??
+                    (title as TvDetails).firstAirDate?.slice(0, 4) ??
+                    (title as BookDetails).publishedDate?.slice(0, 4)}
               </div>
               <Link
                 href={
                   requestData.type === 'movie'
                     ? `/movie/${requestData.media.tmdbId}`
-                    : `/tv/${requestData.media.tmdbId}`
+                      : requestData.type === 'tv'
+                      ? `/tv/${requestData.media.tmdbId}`
+                      : `/book/${requestData.media.tmdbId}`
                 }
               >
                 <a className="mr-2 min-w-0 truncate text-lg font-bold text-white hover:underline xl:text-xl">
-                  {isMovie(title) ? title.title : title.name}
+                    {getTitle(title)}
                 </a>
               </Link>
-              {!isMovie(title) && request.seasons.length > 0 && (
-                <div className="card-field">
-                  <span className="card-field-name">
-                    {intl.formatMessage(messages.seasons, {
-                      seasonCount:
-                        title.seasons.length === request.seasons.length
-                          ? 0
-                          : request.seasons.length,
-                    })}
-                  </span>
-                  <div className="hide-scrollbar flex flex-nowrap overflow-x-scroll">
-                    {request.seasons.map((season) => (
-                      <span key={`season-${season.id}`} className="mr-2">
-                        <Badge>
-                          {season.seasonNumber === 0
-                            ? intl.formatMessage(globalMessages.specials)
-                            : season.seasonNumber}
-                        </Badge>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
           </div>
           <div className="z-10 mt-4 ml-4 flex w-full flex-col justify-center overflow-hidden pr-4 text-sm sm:ml-2 sm:mt-0 xl:flex-1 xl:pr-0">
