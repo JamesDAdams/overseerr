@@ -9,11 +9,12 @@ import type {
 } from '@server/api/themoviedb/interfaces';
 import { MediaType as MainMediaType } from '@server/constants/media';
 import type Media from '@server/entity/Media';
+import type { OlBookDetails } from './Book';
 
-export type MediaType = 'tv' | 'movie' | 'person' | 'collection';
+export type MediaType = 'tv' | 'movie' | 'person' | 'collection' | 'book';
 
 interface SearchResult {
-  id: number;
+  id: number | string;
   mediaType: MediaType;
   popularity: number;
   posterPath?: string;
@@ -56,6 +57,13 @@ export interface CollectionResult {
   originalLanguage: string;
 }
 
+export interface BookResult extends SearchResult {
+  mediaType: 'book';
+  title: string;
+  originalTitle: string;
+  releaseDate: string;
+}
+
 export interface PersonResult {
   id: number;
   name: string;
@@ -66,7 +74,36 @@ export interface PersonResult {
   knownFor: (MovieResult | TvResult)[];
 }
 
-export type Results = MovieResult | TvResult | PersonResult | CollectionResult;
+export type Results =
+  | MovieResult
+  | TvResult
+  | PersonResult
+  | CollectionResult
+  | BookResult;
+
+export const mapBookResult = (
+  bookResult: OlBookDetails,
+  media?: Media
+): BookResult => ({
+  id: bookResult.key.replace('/works/', ''),
+  mediaType: 'book',
+  popularity: bookResult.ratings_average ?? 0,
+  posterPath: bookResult.covers
+    ? `https://covers.openlibrary.org/b/id/${bookResult.covers[0]}-L.jpg`
+    : undefined,
+  voteCount: bookResult.ratings_count ?? 0,
+  voteAverage: bookResult.ratings_average ? bookResult.ratings_average * 2 : 0,
+  genreIds: [],
+  overview:
+    typeof bookResult.description === 'string'
+      ? bookResult.description
+      : bookResult.description?.value ?? '',
+  originalLanguage: '',
+  mediaInfo: media,
+  title: bookResult.title,
+  originalTitle: bookResult.title,
+  releaseDate: bookResult.first_publish_date,
+});
 
 export const mapMovieResult = (
   movieResult: TmdbMovieResult,
@@ -173,6 +210,15 @@ export const mapSearchResults = (
         );
       case 'collection':
         return mapCollectionResult(result);
+      case 'book':
+        return mapBookResult(
+          result as unknown as OlBookDetails,
+          media?.find(
+            (req) =>
+              req.openLibraryId === result.id &&
+              req.mediaType === MainMediaType.BOOK
+          )
+        );
       default:
         return mapPersonResult(result);
     }

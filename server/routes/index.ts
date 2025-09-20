@@ -33,6 +33,7 @@ import requestRoutes from './request';
 import searchRoutes from './search';
 import serviceRoutes from './service';
 import tvRoutes from './tv';
+import bookRoutes from './book';
 import user from './user';
 
 const router = Router();
@@ -144,6 +145,7 @@ router.use('/discover', isAuthenticated(), discoverRoutes);
 router.use('/request', isAuthenticated(), requestRoutes);
 router.use('/movie', isAuthenticated(), movieRoutes);
 router.use('/tv', isAuthenticated(), tvRoutes);
+router.use('/book', isAuthenticated(), bookRoutes);
 router.use('/media', isAuthenticated(), mediaRoutes);
 router.use('/person', isAuthenticated(), personRoutes);
 router.use('/collection', isAuthenticated(), collectionRoutes);

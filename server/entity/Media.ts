@@ -24,20 +24,17 @@ import Season from './Season';
 @Entity()
 class Media {
   public static async getRelatedMedia(
-    tmdbIds: number | number[]
+    tmdbIds: (number | string)[] = [],
+    openLibraryIds: string[] = []
   ): Promise<Media[]> {
     const mediaRepository = getRepository(Media);
 
     try {
-      let finalIds: number[];
-      if (!Array.isArray(tmdbIds)) {
-        finalIds = [tmdbIds];
-      } else {
-        finalIds = tmdbIds;
-      }
-
       const media = await mediaRepository.find({
-        where: { tmdbId: In(finalIds) },
+        where: [
+          { tmdbId: In(tmdbIds) },
+          { openLibraryId: In(openLibraryIds) },
+        ],
       });
 
       return media;
@@ -48,14 +45,21 @@ class Media {
   }
 
   public static async getMedia(
-    id: number,
+    id: number | string,
     mediaType: MediaType
   ): Promise<Media | undefined> {
     const mediaRepository = getRepository(Media);
 
     try {
+      let whereClause: { mediaType: MediaType; tmdbId?: any; openLibraryId?: any } = { mediaType };
+      if (mediaType === MediaType.MOVIE || mediaType === MediaType.TV) {
+        whereClause.tmdbId = id;
+      } else if (mediaType === MediaType.BOOK) {
+        whereClause.openLibraryId = id;
+      }
+
       const media = await mediaRepository.findOne({
-        where: { tmdbId: id, mediaType },
+        where: whereClause,
         relations: { requests: true, issues: true },
       });
 
@@ -72,9 +76,13 @@ class Media {
   @Column({ type: 'varchar' })
   public mediaType: MediaType;
 
-  @Column()
+  @Column({ nullable: true })
   @Index()
   public tmdbId: number;
+
+  @Column({ nullable: true })
+  @Index()
+  public openLibraryId: string;
 
   @Column({ unique: true, nullable: true })
   @Index()

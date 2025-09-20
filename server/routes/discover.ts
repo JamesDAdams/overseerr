@@ -13,7 +13,9 @@ import type {
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { mapProductionCompany } from '@server/models/Movie';
+import OpenLibrary from '@server/api/openlibrary';
 import {
+  mapBookResult,
   mapCollectionResult,
   mapMovieResult,
   mapPersonResult,
@@ -142,6 +144,44 @@ discoverRoutes.get('/movies', async (req, res, next) => {
     return next({
       status: 500,
       message: 'Unable to retrieve popular movies.',
+    });
+  }
+});
+
+discoverRoutes.get('/books', async (req, res, next) => {
+  const ol = new OpenLibrary();
+
+  try {
+    const data = await ol.search(req.query.query as string);
+
+    const media = await Media.getRelatedMedia(
+      [],
+      data.docs.map((doc) => doc.key.replace('/works/', ''))
+    );
+
+    return res.status(200).json({
+      page: data.start / 20 + 1,
+      totalPages: Math.ceil(data.numFound / 20),
+      totalResults: data.numFound,
+      results: data.docs.map((doc) =>
+        mapBookResult(
+          doc,
+          media.find(
+            (m) =>
+              m.openLibraryId === doc.key.replace('/works/', '') &&
+              m.mediaType === MediaType.BOOK
+          )
+        )
+      ),
+    });
+  } catch (e) {
+    logger.debug('Something went wrong retrieving book discovery', {
+      label: 'API',
+      errorMessage: e.message,
+    });
+    return next({
+      status: 500,
+      message: 'Unable to retrieve book discovery.',
     });
   }
 });

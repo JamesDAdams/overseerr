@@ -1,9 +1,11 @@
+import OpenLibrary from '@server/api/openlibrary';
 import TheMovieDb from '@server/api/themoviedb';
 import type { TmdbSearchMultiResponse } from '@server/api/themoviedb/interfaces';
+import { MediaType } from '@server/constants/media';
 import Media from '@server/entity/Media';
 import { findSearchProvider } from '@server/lib/search';
 import logger from '@server/logger';
-import { mapSearchResults } from '@server/models/Search';
+import { mapBookResult, mapSearchResults } from '@server/models/Search';
 import { Router } from 'express';
 
 const searchRoutes = Router();
@@ -25,16 +27,30 @@ searchRoutes.get('/', async (req, res, next) => {
       });
     } else {
       const tmdb = new TheMovieDb();
+      const ol = new OpenLibrary();
 
-      results = await tmdb.searchMulti({
+      const tmdbResults = await tmdb.searchMulti({
         query: queryString,
         page: Number(req.query.page),
         language: (req.query.language as string) ?? req.locale,
       });
+
+      const olResults = await ol.search(queryString);
+
+      results = {
+        ...tmdbResults,
+        results: [...tmdbResults.results, ...olResults.docs.map(mapBookResult)],
+        total_results: tmdbResults.total_results + olResults.numFound,
+      };
     }
 
     const media = await Media.getRelatedMedia(
-      results.results.map((result) => result.id)
+      results.results
+        .filter((result) => result.media_type !== 'book')
+        .map((result) => result.id),
+      results.results
+        .filter((result) => result.media_type === 'book')
+        .map((result) => (result.id as unknown) as string)
     );
 
     return res.status(200).json({
